@@ -4,6 +4,7 @@ import 'package:campus_crave/models/models.dart';
 import 'package:campus_crave/state/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const student = AppUser(id: 's1', name: 'Aarav', role: UserRole.student, location: 'Hostel 4', room: '212');
 const runner = AppUser(id: 's2', name: 'Priya', role: UserRole.student, phone: '9876500000', isRunner: true);
@@ -140,5 +141,25 @@ void main() {
       cart.remove(maggi);
       expect(container.read(cartProvider).isEmpty, isTrue);
     });
+  });
+
+  test('session survives an app restart until sign-out', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    ProviderContainer boot() {
+      final c = ProviderContainer(overrides: [prefsProvider.overrideWithValue(prefs)]);
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    const user = AppUser(id: 'u1', name: 'Asha', role: UserRole.student, phone: '9876543210', location: 'BH 1');
+    boot().read(sessionProvider.notifier).signIn(user);
+
+    final restarted = boot().read(sessionProvider);
+    expect(restarted?.id, 'u1');
+    expect(restarted?.location, 'BH 1');
+
+    boot().read(sessionProvider.notifier).signOut();
+    expect(boot().read(sessionProvider), isNull);
   });
 }

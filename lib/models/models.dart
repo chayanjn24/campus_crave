@@ -54,6 +54,28 @@ class AppUser {
     outletId: outletId,
     isRunner: isRunner ?? this.isRunner,
   );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'role': role.name,
+    'phone': phone,
+    'location': location,
+    'room': room,
+    'outletId': outletId,
+    'isRunner': isRunner,
+  };
+
+  factory AppUser.fromJson(Map<String, Object?> j) => AppUser(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    role: UserRole.values.byName(j['role'] as String),
+    phone: j['phone'] as String?,
+    location: j['location'] as String?,
+    room: j['room'] as String?,
+    outletId: j['outletId'] as String?,
+    isRunner: j['isRunner'] as bool? ?? false,
+  );
 }
 
 enum OutletKind {

@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/in_memory_repository.dart';
 import '../data/repository.dart';
@@ -8,15 +11,40 @@ final repositoryProvider = Provider<Repository>((ref) => InMemoryRepository());
 
 // ---------- Session ----------
 
+/// Device storage, overridden in main(). Null in tests, so nothing persists there.
+final prefsProvider = Provider<SharedPreferences?>((ref) => null);
+
+const _sessionKey = 'session';
+
 /// The signed-in user. Firebase Auth will drive this once configured;
-/// for now sign-in is simulated on this device.
+/// for now sign-in is simulated and saved on this device, so a page
+/// refresh does not send you back through sign-in.
 class SessionNotifier extends Notifier<AppUser?> {
   @override
-  AppUser? build() => null;
+  AppUser? build() {
+    final saved = ref.read(prefsProvider)?.getString(_sessionKey);
+    if (saved == null) return null;
+    try {
+      return AppUser.fromJson(jsonDecode(saved) as Map<String, Object?>);
+    } catch (_) {
+      ref.read(prefsProvider)?.remove(_sessionKey); // corrupt or old format: start fresh
+      return null;
+    }
+  }
 
-  void signIn(AppUser user) => state = user;
-  void signOut() => state = null;
-  void update(AppUser user) => state = user;
+  void _save(AppUser? user) {
+    state = user;
+    final prefs = ref.read(prefsProvider);
+    if (user == null) {
+      prefs?.remove(_sessionKey);
+    } else {
+      prefs?.setString(_sessionKey, jsonEncode(user.toJson()));
+    }
+  }
+
+  void signIn(AppUser user) => _save(user);
+  void signOut() => _save(null);
+  void update(AppUser user) => _save(user);
 }
 
 final sessionProvider = NotifierProvider<SessionNotifier, AppUser?>(SessionNotifier.new);
